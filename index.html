@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2328">
+  <title>ТермоПечать — печать на мини-принтер по Bluetooth</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="top">
+    <h1>ТермоПечать</h1>
+    <div class="printer">
+      <span id="printerState" class="chip off">не подключён</span>
+      <button id="connectBtn" class="btn primary">Подключить</button>
+    </div>
+  </header>
+
+  <div id="noBle" class="warn" hidden>
+    Этот браузер не умеет Web Bluetooth. Откройте страницу в <b>Chrome</b> на Android или в Chrome / Edge на компьютере.
+    В iPhone (Safari) и Firefox печать не работает, но предпросмотр доступен.
+  </div>
+
+  <main>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="image" role="tab">Картинка</button>
+      <button class="tab" data-tab="templates" role="tab">Шаблоны</button>
+    </nav>
+
+    <section id="tab-image" class="panel">
+      <div id="drop" class="drop">
+        <p>Перетащите картинку сюда, вставьте (Ctrl+V) или</p>
+        <div class="row">
+          <label class="btn">Выбрать файл<input id="fileInput" type="file" accept="image/*" hidden></label>
+          <label class="btn">Камера<input id="camInput" type="file" accept="image/*" capture="environment" hidden></label>
+        </div>
+        <p id="fileName" class="muted"></p>
+      </div>
+
+      <div class="controls">
+        <label>Обработка
+          <select id="algo">
+            <option value="threshold">Как есть — схемы, текст, ноды (порог)</option>
+            <option value="floyd">Фото — Флойд–Стейнберг</option>
+            <option value="atkinson">Фото — Аткинсон (контрастнее)</option>
+            <option value="ordered">Фото — растр (точки по сетке)</option>
+          </select>
+        </label>
+        <label>Размер
+          <select id="sizeMode">
+            <option value="auto">Авто: 384 — как есть, шире — уменьшить</option>
+            <option value="fit">Растянуть на всю ширину ленты</option>
+            <option value="native">1 пиксель = 1 точка (обрезать по 384)</option>
+          </select>
+        </label>
+        <label>Порог <output id="thresholdOut">128</output>
+          <input id="threshold" type="range" min="1" max="254" value="128">
+        </label>
+        <label>Яркость <output id="brightnessOut">0</output>
+          <input id="brightness" type="range" min="-100" max="100" value="0">
+        </label>
+        <label>Контраст <output id="contrastOut">0</output>
+          <input id="contrast" type="range" min="-100" max="100" value="0">
+        </label>
+        <div class="row wrap">
+          <button id="rotateBtn" class="btn small" type="button">Повернуть 90°</button>
+          <label class="check"><input id="invert" type="checkbox"> Инверсия</label>
+          <button id="resetBtn" class="btn small ghost" type="button">Сбросить</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-templates" class="panel" hidden>
+      <div class="row wrap">
+        <select id="sectionSelect"></select>
+        <input id="tplSearch" type="search" placeholder="Поиск шаблона">
+      </div>
+      <ul id="tplList" class="tpl-list"></ul>
+      <form id="tplForm" class="controls" hidden></form>
+    </section>
+
+    <section class="preview-wrap">
+      <div class="preview-head">
+        <span id="previewInfo" class="muted">Нет картинки</span>
+        <label class="check"><input id="zoom" type="checkbox" checked> Крупно</label>
+      </div>
+      <div class="paper"><canvas id="preview" width="384" height="1"></canvas></div>
+    </section>
+
+    <section class="printbar">
+      <label class="copies">Копий <input id="copies" type="number" min="1" max="20" value="1"></label>
+      <button id="printBtn" class="btn primary big" disabled>Печатать</button>
+      <button id="saveBtn" class="btn ghost" disabled>PNG</button>
+      <progress id="progress" max="1" value="0" hidden></progress>
+    </section>
+
+    <details class="settings">
+      <summary>Настройки принтера</summary>
+      <label>Модель <select id="driverSelect"></select></label>
+      <div id="driverSettings" class="controls"></div>
+    </details>
+
+    <details class="log-wrap">
+      <summary>Журнал</summary>
+      <pre id="log"></pre>
+    </details>
+  </main>
+
+  <footer class="muted">
+    Печать «как есть», 384 точки (48 мм), 203 dpi. Принтер не нужно сопрягать в настройках Bluetooth телефона.
+    <a href="https://github.com/TOSHIK13/thermoprint" id="repoLink">Шаблоны и исходники на GitHub</a>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+ "generated": "2026-12-01T15:28:46.846Z",
+ "sections": [
+  {
+   "id": "text",
+   "title": "Текст",
+   "description": "Надписи, наклейки, бирки",
+   "order": 10,
+   "count": 1,
+   "groups": [
+    {
+     "id": "",
+     "title": "",
+     "order": -1,
+     "items": [
+      {
+       "path": "templates/text/text.js",
+       "title": "Текст",
+       "description": "Надпись с переносом по словам"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

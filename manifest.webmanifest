@@ -1,0 +1,11 @@
+{
+  "name": "ТермоПечать",
+  "short_name": "ТермоПечать",
+  "description": "Печать картинок и шаблонов на мини-термопринтер по Bluetooth",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f2ee",
+  "theme_color": "#1f2328",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

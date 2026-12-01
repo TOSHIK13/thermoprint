@@ -1,0 +1,63 @@
+# ТермоПечать
+
+Веб-страница для печати на мини-термопринтеры по Bluetooth прямо из браузера (Web Bluetooth).
+Ничего устанавливать не нужно: откройте сайт в **Chrome на Android** (или Chrome / Edge на компьютере),
+нажмите «Подключить», выберите принтер, загрузите картинку — «Печатать».
+
+Сейчас поддерживается **MXW01 / MXW-W5** (принтеры приложения Fun Print). Ширина печати 384 точки (48 мм), 203 dpi.
+
+## Возможности
+
+- печать фото и готовых картинок: порог (для схем и текста) или дизеринг (Флойд–Стейнберг, Аткинсон, растр) для фото;
+- яркость, контраст, инверсия, поворот, несколько копий, сохранение результата в PNG;
+- шаблоны по разделам: выбираете шаблон, меняете текст / параметры, печатаете;
+- настройки принтера (плотность, поворот) запоминаются в браузере.
+
+Плотность: `0x5D` — обычная термобумага, `0xFF` — наклейки.
+
+## Как добавить шаблон
+
+1. Положите файл в папку раздела: `templates/<раздел>/<имя>.js` (или в подпапку-группу `templates/<раздел>/<группа>/`).
+2. Новому разделу добавьте `_section.json`: `{ "title": "Наклейки", "order": 20, "description": "..." }`.
+3. Запушьте. GitHub Actions сам пересоберёт список `templates/index.json`.
+   Локально: `node tools/build-index.mjs`.
+
+Шаблон — это модуль (образец — [templates/text/text.js](templates/text/text.js)):
+
+```js
+export default {
+  title: 'Бирка',
+  description: 'Короткое описание',
+  params: [                       // форма строится автоматически
+    { id: 'name', type: 'text', label: 'Имя', default: 'Вася' },
+    // типы: text, textarea, number, range (min/max/step), select (options), checkbox, image
+  ],
+  render(values, kit) {           // вернуть kit.Bitmap (или массив — склеится в ленту)
+    const bm = new kit.Bitmap(kit.W, 100);
+    bm.text(kit.W / 2, 50, values.name, { size: 40, anchor: 'mm' });
+    return bm;
+  },
+};
+```
+
+`kit`: `W` (384), `mm(мм)` → точки, `Bitmap` (text, rect, line, circle, paste, invert, …), `measure`, `wrap(текст, ширина, размер)`,
+`imageToCanvas`, `grayFromCanvas`, `binarize`, `url(путь)`, `json(путь)`.
+
+Много однотипных шаблонов удобнее описывать данными: `templates/.../имя.json` с полем `"renderer": "xxx"` —
+его рисует общий модуль `renderers/xxx.js` (`export default { params(data), render(data, values, kit) }`).
+
+## Как добавить принтер
+
+Создайте драйвер в `js/printers/` (образец — [mxw01.js](js/printers/mxw01.js)) и добавьте одну строку импорта
+в [js/printers/index.js](js/printers/index.js). Драйвер описывает фильтры Bluetooth, настройки и `connect()`,
+возвращающий объект с `print(bitmap, settings)`, `status()`, `disconnect()`.
+
+## Запуск локально
+
+```
+python -m http.server 8765
+```
+
+и откройте http://localhost:8765 (Web Bluetooth работает на localhost и https).
+
+Шрифты DejaVu — см. [fonts/LICENSE.txt](fonts/LICENSE.txt).
