@@ -83,3 +83,7 @@ details .controls { border: 0; padding: 12px 0 4px; }
 .tpl-list small { display: block; color: var(--muted); font-size: 12px; }
 
 footer { max-width: 880px; margin: 8px auto 32px; padding: 0 12px; }
+.settings h3 { font-size: 15px; margin: 18px 0 4px; }
+.settings p { margin: 6px 0; }
+.report { font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 320px; overflow: auto; user-select: text; }

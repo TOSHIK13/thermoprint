@@ -1,5 +1,5 @@
 // Простой офлайн-кэш: сначала сеть, при её отсутствии — сохранённая копия.
-const CACHE = 'thermoprint-v4';
+const CACHE = 'thermoprint-v5';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

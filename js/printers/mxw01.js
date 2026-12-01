@@ -145,6 +145,8 @@ export default {
   id: 'mxw01',
   name: 'MXW01 / MXW-W5 («кошачий» принтер, Fun Print)',
   width: WIDTH,
+  /** По этим сервисам модель определяется автоматически. */
+  services: SERVICES,
   defaults: { intensity: 0xff, rotate180: true, pacing: 15 },
   settings: [
     { id: 'intensity', type: 'range', label: 'Плотность', min: 0, max: 255, step: 1, hex: true,
@@ -159,8 +161,8 @@ export default {
   /** Подходит ли найденное устройство этому драйверу (по имени). */
   matches(device) { return /^MXW/i.test(device.name || ''); },
 
-  async connect(device, log) {
-    const server = await device.gatt.connect();
+  async connect(device, log, server = null) {
+    if (!server?.connected) server = await device.gatt.connect();
     let service = null;
     for (const uuid of SERVICES) {
       try { service = await server.getPrimaryService(uuid); break; } catch {}

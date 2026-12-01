@@ -99,9 +99,20 @@
     </section>
 
     <details class="settings">
-      <summary>Настройки принтера</summary>
+      <summary>Устройства</summary>
       <label>Модель <select id="driverSelect"></select></label>
+      <p id="driverNote" class="muted"></p>
+      <label class="check"><input id="scanAll" type="checkbox"> Показывать все Bluetooth-устройства при подключении (если принтера нет в списке)</label>
       <div id="driverSettings" class="controls"></div>
+
+      <h3>Диагностика</h3>
+      <p class="muted">Для незнакомого принтера: подключается к любому устройству и показывает его Bluetooth-сервисы.
+        По отчёту можно понять протокол и добавить драйвер. Если принтер уже подключён — проверяется он.</p>
+      <div class="row wrap">
+        <button id="diagBtn" class="btn small" type="button">Диагностика устройства</button>
+        <button id="diagCopy" class="btn small ghost" type="button" hidden>Скопировать отчёт</button>
+      </div>
+      <pre id="diagOut" class="report" hidden></pre>
     </details>
 
     <details class="log-wrap">

@@ -48,9 +48,18 @@ export default {
 
 ## Как добавить принтер
 
-Создайте драйвер в `js/printers/` (образец — [mxw01.js](js/printers/mxw01.js)) и добавьте одну строку импорта
-в [js/printers/index.js](js/printers/index.js). Драйвер описывает фильтры Bluetooth, настройки и `connect()`,
-возвращающий объект с `print(bitmap, settings)`, `status()`, `disconnect()`.
+1. Узнайте, какие сервисы у принтера: «Устройства» → «Диагностика устройства» (отчёт можно скопировать).
+   Если сервиса нет в отчёте — допишите его UUID в `KNOWN_SERVICES` в [js/printers/index.js](js/printers/index.js)
+   (браузер показывает странице только заранее перечисленные сервисы).
+2. Создайте драйвер в `js/printers/` (образец — [mxw01.js](js/printers/mxw01.js)) и добавьте его в список `drivers`
+   в [js/printers/index.js](js/printers/index.js). Драйвер описывает:
+   - `services: [0xae30, …]` — по ним модель определяется автоматически при подключении;
+   - `requestOptions.filters` и `matches(device)` — поиск и запасное определение по имени;
+   - `defaults`, `settings` — настройки в «Устройствах»;
+   - `connect(device, log, server)` — возвращает объект с `print(bitmap, settings)`, `disconnect()` и (необязательно) `status()`.
+
+В режиме «Автоопределение» страница подключается, смотрит сервисы и выбирает драйвер сама;
+незнакомое устройство можно найти, включив «Показывать все Bluetooth-устройства».
 
 ## Запуск локально
 

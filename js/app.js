@@ -1,5 +1,5 @@
 import { Bitmap, PRINTER_WIDTH as W, binarize, imageToCanvas, loadFonts } from './bitmap.js';
-import { drivers, driverById, driverFor, requestOptions } from './printers/index.js';
+import { drivers, driverById, requestOptions, listServices, detectDriver, shortUuid, diagnose } from './printers/index.js';
 import { loadIndex, loadTemplate, defaults } from './templates.js';
 
 const $ = s => document.querySelector(s);
@@ -309,8 +309,9 @@ function debounce(fn, ms) {
 }
 
 // ---------------------------------------------------------------- принтер
-const cfg = store.get('printer', {});
-let driver = driverById(cfg.driver);
+// cfg.driver: 'auto' (по сервисам) или id драйвера; cfg.detected — последний определённый драйвер
+const cfg = { driver: 'auto', ...store.get('printer', {}) };
+let driver = driverById(cfg.driver) || driverById(cfg.detected) || drivers[0];
 let printer = null, device = null, busy = false;
 
 function driverSettings() {
@@ -320,8 +321,19 @@ function driverSettings() {
 function initDriverUI() {
   const sel = $('#driverSelect');
   sel.innerHTML = '';
-  for (const d of drivers) sel.append(new Option(d.name, d.id, false, d.id === driver.id));
-  sel.onchange = () => { driver = driverById(sel.value); cfg.driver = driver.id; store.set('printer', cfg); initDriverUI(); };
+  sel.append(new Option('Автоопределение (по Bluetooth-сервисам)', 'auto', false, cfg.driver === 'auto'));
+  for (const d of drivers) sel.append(new Option(d.name, d.id, false, d.id === cfg.driver));
+  sel.onchange = () => {
+    cfg.driver = sel.value;
+    driver = driverById(sel.value) || driverById(cfg.detected) || drivers[0];
+    store.set('printer', cfg);
+    initDriverUI();
+  };
+  $('#driverNote').textContent = cfg.driver === 'auto'
+    ? `Настройки ниже — для «${driver.name}»${cfg.detected ? ' (определён при последнем подключении)' : ''}.`
+    : '';
+  $('#scanAll').checked = !!cfg.scanAll;
+  $('#scanAll').onchange = e => { cfg.scanAll = e.target.checked; store.set('printer', cfg); };
   const vals = driverSettings();
   buildForm($('#driverSettings'), driver.settings, vals, v => { cfg[driver.id] = { ...v }; store.set('printer', cfg); });
 }
@@ -341,15 +353,33 @@ function updateButtons() {
 
 async function connect(dev) {
   setState('подключение…', 'busy');
-  const drv = driverFor(dev, driver.id);
-  if (drv.id !== driver.id) { driver = drv; cfg.driver = drv.id; store.set('printer', cfg); initDriverUI(); }
-  let lastErr;
+  printer = null;
+  let lastErr, drv = null;
   for (let i = 1; i <= 3; i++) {              // BLE иногда рвётся с первого раза (ошибка 147)
     try {
-      printer = await drv.connect(dev, log);
+      const server = dev.gatt.connected ? dev.gatt : await dev.gatt.connect();
+      if (!drv) {
+        const services = await listServices(server);
+        log(`Сервисы: ${services.map(shortUuid).join(', ') || 'нет известных'}`);
+        const det = detectDriver(dev, services, cfg.driver);
+        if (!det.driver) {
+          server.disconnect();
+          const err = new Error(`«${dev.name || 'устройство'}» — незнакомая модель. Запустите «Диагностику» в разделе «Устройства» и пришлите отчёт`);
+          err.final = true;
+          throw err;
+        }
+        drv = det.driver;
+        log(`Драйвер: ${drv.name} — ${det.by === 'services' ? 'по сервису ' + det.service : det.by === 'name' ? 'по имени' : 'выбран вручную'}`);
+        if (cfg.driver === 'auto') cfg.detected = drv.id;
+        if (drv !== driver) { driver = drv; }
+        store.set('printer', cfg);
+        initDriverUI();
+      }
+      printer = await drv.connect(dev, log, server);
       break;
     } catch (e) {
       lastErr = e;
+      if (e.final) break;
       log(`Попытка ${i}: ${e.message}`, '⚠');
       await new Promise(r => setTimeout(r, 800));
     }
@@ -358,7 +388,7 @@ async function connect(dev) {
   device = dev;
   setState(printer.name, 'on');
   log(`Подключено: ${printer.name} (${drv.name})`);
-  try {
+  if (printer.status) try {
     const st = await printer.status();
     setState(`${printer.name}${st.battery != null ? ' · ' + st.battery + '%' : ''}`, 'on');
     if (st.error) log('Принтер сообщает: ' + st.error, '⚠');
@@ -398,7 +428,7 @@ async function onConnectClick() {
     const avail = navigator.bluetooth.getAvailability ? await navigator.bluetooth.getAvailability().catch(() => null) : null;
     if (avail === false) log('getAvailability() = false — пробую всё равно', '⚠');
     log('Открываю список устройств…');
-    const dev = await navigator.bluetooth.requestDevice(requestOptions());
+    const dev = await navigator.bluetooth.requestDevice(requestOptions({ all: cfg.scanAll }));
     dev.addEventListener('gattserverdisconnected', () => {
       setState('не подключён', 'off');
       log('Принтер отключился');
@@ -419,6 +449,49 @@ async function onConnectClick() {
   }
 }
 $('#connectBtn').addEventListener('click', onConnectClick);
+
+// ---------------------------------------------------------------- диагностика
+// Подключается к любому Bluetooth-устройству и составляет отчёт о его сервисах —
+// по нему видно, на каком протоколе работает незнакомый принтер.
+async function runDiagnostics() {
+  const out = $('#diagOut');
+  notice('');
+  let dev = null;
+  try {
+    const usePrinter = printer?.connected && device;
+    if (!usePrinter) {
+      log('Диагностика: выберите устройство…');
+      dev = await navigator.bluetooth.requestDevice(requestOptions({ all: true }));
+    }
+    const target = usePrinter ? device : dev;
+    out.hidden = false;
+    out.textContent = `Подключаюсь к ${target.name || 'устройству'}…`;
+    const server = target.gatt.connected ? target.gatt : await target.gatt.connect();
+    out.textContent = await diagnose(target, server, log);
+    $('#diagCopy').hidden = false;
+  } catch (e) {
+    if (!(e.name === 'NotFoundError' && /cancel/i.test(e.message))) {
+      out.hidden = false;
+      out.textContent = `Диагностика не удалась: ${e.name}: ${e.message}`;
+      log('Диагностика: ' + e.message, '⚠');
+    }
+  } finally {
+    if (dev && dev !== device) dev.gatt?.disconnect();   // своё временное подключение закрываем
+  }
+}
+$('#diagBtn').addEventListener('click', runDiagnostics);
+$('#diagCopy').addEventListener('click', async () => {
+  const text = $('#diagOut').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('#diagCopy').textContent = 'Скопировано ✓';
+  } catch {
+    const r = document.createRange(); r.selectNodeContents($('#diagOut'));
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    $('#diagCopy').textContent = 'Выделено — скопируйте';
+  }
+  setTimeout(() => { $('#diagCopy').textContent = 'Скопировать отчёт'; }, 2000);
+});
 
 async function doPrint() {
   if (!current) return;
