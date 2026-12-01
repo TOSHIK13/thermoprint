@@ -23,6 +23,8 @@
     В iPhone (Safari) и Firefox печать не работает, но предпросмотр доступен.
   </div>
 
+  <div id="notice" class="warn" role="alert" hidden></div>
+
   <main>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="image" role="tab">Картинка</button>
@@ -113,6 +115,21 @@
     <a href="https://github.com/TOSHIK13/thermoprint" id="repoLink">Шаблоны и исходники на GitHub</a>
   </footer>
 
+  <script>
+    // Если основной скрипт не загрузился (старый браузер, ошибка) — показать это, а не молчать.
+    addEventListener('error', e => {
+      const n = document.getElementById('notice');
+      n.textContent = 'Ошибка страницы: ' + (e.message || e.target?.src || 'не загрузился скрипт') + '. Обновите Chrome и страницу.';
+      n.hidden = false;
+    }, true);
+    setTimeout(() => {
+      if (!document.documentElement.dataset.ready) {
+        const n = document.getElementById('notice');
+        n.textContent = 'Страница не запустилась. Обновите Chrome до последней версии и перезагрузите страницу.';
+        n.hidden = false;
+      }
+    }, 6000);
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

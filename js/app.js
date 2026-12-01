@@ -350,12 +350,29 @@ async function connect(dev) {
   updateButtons();
 }
 
+const ANDROID_HINT = 'Проверьте: Bluetooth включён; включено «Местоположение» (геолокация); '
+  + 'у Chrome есть разрешение «Устройства поблизости» (Настройки → Приложения → Chrome → Разрешения); '
+  + 'страница открыта именно в Chrome, а не во встроенном браузере Telegram/VK и т. п.';
+
+function notice(text) {
+  const el = $('#notice');
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 async function onConnectClick() {
   if (printer?.connected) {
     await printer.disconnect();
     return;
   }
+  notice('');
   try {
+    if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
+      notice('Bluetooth недоступен. ' + ANDROID_HINT);
+      log('getAvailability() = false', '⚠');
+      return;
+    }
+    log('Открываю список устройств…');
     const dev = await navigator.bluetooth.requestDevice(requestOptions());
     dev.addEventListener('gattserverdisconnected', () => {
       setState('не подключён', 'off');
@@ -364,7 +381,13 @@ async function onConnectClick() {
     });
     await connect(dev);
   } catch (e) {
-    if (e.name !== 'NotFoundError') log('Подключение: ' + e.message, '⚠');
+    log(`Подключение: ${e.name}: ${e.message}`, '⚠');
+    const cancelled = e.name === 'NotFoundError' && /cancel/i.test(e.message);
+    if (!cancelled) {
+      const hint = e.name === 'NotFoundError' || e.name === 'NotAllowedError' || /adapter|permission|globally disabled/i.test(e.message)
+        ? ANDROID_HINT : 'Подробности — в «Журнале» внизу.';
+      notice(`Не удалось подключиться: ${e.message.replace(/.$/, "")}. ${hint}`);
+    }
     setState(printer?.connected ? printer.name : 'не подключён', printer?.connected ? 'on' : 'off');
   }
 }
@@ -416,6 +439,8 @@ if (!navigator.bluetooth) {
 loadFonts(new URL('../', import.meta.url).href);
 updateButtons();
 log('Готово к работе. Включите принтер и нажмите «Подключить».');
+log(`Браузер: ${navigator.userAgent}; Web Bluetooth: ${navigator.bluetooth ? 'есть' : 'нет'}; https: ${isSecureContext}`);
+document.documentElement.dataset.ready = '1';
 
 // офлайн-режим и установка на главный экран
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
