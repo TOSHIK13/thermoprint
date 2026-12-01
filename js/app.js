@@ -15,6 +15,22 @@ function log(msg, kind = '') {
   if (kind === '⚠') console.warn(msg); else console.log(msg);
 }
 
+// ---------------------------------------------------------------- ползунки и прокрутка на телефоне
+// Палец, начавший прокрутку страницы на ползунке, не должен менять значение:
+// при вертикальном свайпе браузер присылает pointercancel — возвращаем прежнее значение.
+document.addEventListener('pointerdown', e => {
+  const r = e.target;
+  if (!(r instanceof HTMLInputElement) || r.type !== 'range' || e.pointerType === 'mouse') return;
+  const start = r.value;
+  const done = () => { r.removeEventListener('pointercancel', cancel); r.removeEventListener('pointerup', done); };
+  const cancel = () => {
+    done();
+    if (r.value !== start) { r.value = start; r.dispatchEvent(new Event('input', { bubbles: true })); }
+  };
+  r.addEventListener('pointercancel', cancel);
+  r.addEventListener('pointerup', done);
+}, true);
+
 // ---------------------------------------------------------------- формы из описания параметров
 // Типы: text, textarea, number, range (hex: true — показывать 0xNN), select, checkbox, image (файл)
 function buildForm(container, params, values, onChange) {

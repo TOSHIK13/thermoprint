@@ -53,7 +53,7 @@ a { color: var(--accent); }
 select, input[type=search], input[type=number], input[type=text], textarea {
   font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; min-height: 38px; }
 textarea { min-height: 80px; resize: vertical; }
-input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=range] { width: 100%; accent-color: var(--accent); touch-action: pan-y; }
 output { font-variant-numeric: tabular-nums; color: var(--muted); }
 
 .preview-wrap { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
