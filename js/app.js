@@ -386,7 +386,7 @@ async function onConnectClick() {
     if (!cancelled) {
       const hint = e.name === 'NotFoundError' || e.name === 'NotAllowedError' || /adapter|permission|globally disabled/i.test(e.message)
         ? ANDROID_HINT : 'Подробности — в «Журнале» внизу.';
-      notice(`Не удалось подключиться: ${e.message.replace(/.$/, "")}. ${hint}`);
+      notice(`Не удалось подключиться: ${e.message.replace(/\.$/, '')}. ${hint}`);
     }
     setState(printer?.connected ? printer.name : 'не подключён', printer?.connected ? 'on' : 'off');
   }
