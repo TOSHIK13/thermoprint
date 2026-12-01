@@ -354,6 +354,17 @@ const ANDROID_HINT = 'Проверьте: Bluetooth включён; включе
   + 'у Chrome есть разрешение «Устройства поблизости» (Настройки → Приложения → Chrome → Разрешения); '
   + 'страница открыта именно в Chrome, а не во встроенном браузере Telegram/VK и т. п.';
 
+// Браузеры на движке Chrome, где Web Bluetooth обычно выключен
+const OTHER_BROWSER = [
+  [/YaBrowser|YaSearchBrowser|YaApp/i, 'Яндекс Браузер'],
+  [/SamsungBrowser/i, 'Samsung Internet'],
+  [/MiuiBrowser|XiaoMi/i, 'Браузер Xiaomi'],
+  [/OPR\/|Opera/i, 'Opera'],
+  [/Telegram|TgWebView/i, 'Встроенный браузер Telegram'],
+  [/VKAndroidApp|VKClient/i, 'Встроенный браузер VK'],
+  [/; wv\)/, 'Встроенный браузер приложения'],
+].find(([re]) => re.test(navigator.userAgent))?.[1] || null;
+
 function notice(text) {
   const el = $('#notice');
   el.textContent = text;
@@ -367,11 +378,9 @@ async function onConnectClick() {
   }
   notice('');
   try {
-    if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
-      notice('Bluetooth недоступен. ' + ANDROID_HINT);
-      log('getAvailability() = false', '⚠');
-      return;
-    }
+    // getAvailability() не всегда точен — только предупреждаем и всё равно пробуем открыть список
+    const avail = navigator.bluetooth.getAvailability ? await navigator.bluetooth.getAvailability().catch(() => null) : null;
+    if (avail === false) log('getAvailability() = false — пробую всё равно', '⚠');
     log('Открываю список устройств…');
     const dev = await navigator.bluetooth.requestDevice(requestOptions());
     dev.addEventListener('gattserverdisconnected', () => {
@@ -386,7 +395,9 @@ async function onConnectClick() {
     if (!cancelled) {
       const hint = e.name === 'NotFoundError' || e.name === 'NotAllowedError' || /adapter|permission|globally disabled/i.test(e.message)
         ? ANDROID_HINT : 'Подробности — в «Журнале» внизу.';
-      notice(`Не удалось подключиться: ${e.message.replace(/\.$/, '')}. ${hint}`);
+      notice(OTHER_BROWSER
+        ? `${OTHER_BROWSER} не умеет подключаться к Bluetooth-устройствам. Откройте эту страницу в Google Chrome (меню ⋮ → «Открыть в…» или скопируйте адрес).`
+        : `Не удалось подключиться: ${e.message.replace(/\.$/, '')}. ${hint}`);
     }
     setState(printer?.connected ? printer.name : 'не подключён', printer?.connected ? 'on' : 'off');
   }
@@ -440,6 +451,7 @@ loadFonts(new URL('../', import.meta.url).href);
 updateButtons();
 log('Готово к работе. Включите принтер и нажмите «Подключить».');
 log(`Браузер: ${navigator.userAgent}; Web Bluetooth: ${navigator.bluetooth ? 'есть' : 'нет'}; https: ${isSecureContext}`);
+if (OTHER_BROWSER) notice(`Похоже, это ${OTHER_BROWSER}. Печать по Bluetooth надёжно работает только в Google Chrome — откройте страницу в нём.`);
 document.documentElement.dataset.ready = '1';
 
 // офлайн-режим и установка на главный экран
