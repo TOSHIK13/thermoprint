@@ -6,10 +6,12 @@
 //   services: [uuid, …]                     — Bluetooth-сервисы, по которым модель узнаётся автоматически
 //   requestOptions: { filters, optionalServices } — как искать в списке устройств
 //   matches(device)                         — запасной способ узнать модель по имени
+//   probe(server)                           — (необязательно) проверить протокол, если сервисы совпадают у нескольких драйверов
 //   connect(device, log, server)            — вернуть объект { name, connected, print(bitmap, settings), status(), disconnect() }
 import mxw01 from './mxw01.js';
+import cat from './cat.js';
 
-export const drivers = [mxw01];
+export const drivers = [mxw01, cat];
 
 /**
  * Сервисы, встречающиеся у мини-принтеров. Web Bluetooth показывает странице только те сервисы,
@@ -75,22 +77,35 @@ export async function listServices(server) {
 }
 
 /**
- * Определить драйвер: сначала по сервисам, потом по имени, потом — выбранный вручную.
- * Возвращает { driver, by: 'services'|'name'|'manual'|null, service }.
+ * Определить драйвер: выбранный вручную; иначе по сервисам. Если сервисы подходят нескольким драйверам
+ * (MXW01 и MX06 оба на AE30) — по имени, затем пробной командой probe(server).
+ * Возвращает { driver, by: 'manual'|'services'|'name'|'probe'|null, service }.
  */
-export function detectDriver(device, services, manualId) {
+export async function detectDriver(device, services, manualId, server = null) {
   if (manualId && manualId !== 'auto') {
     const d = driverById(manualId);
     if (d) return { driver: d, by: 'manual' };
   }
+  const cands = [];
+  let service;
   for (const d of drivers) {
     const hit = (d.services || []).map(uuid).find(u => services.includes(u));
-    if (hit) return { driver: d, by: 'services', service: shortUuid(hit) };
+    if (hit) { cands.push(d); service ??= shortUuid(hit); }
   }
-  const byName = drivers.find(d => d.matches?.(device));
-  if (byName) return { driver: byName, by: 'name' };
+  if (cands.length === 1) return { driver: cands[0], by: 'services', service };
+  const pool = cands.length ? cands : drivers;
+  const byName = pool.find(d => d.matches?.(device));
+  if (byName) return { driver: byName, by: 'name', service };
+  if (server) {
+    for (const d of pool) {
+      try { if (d.probe && await d.probe(server)) return { driver: d, by: 'probe', service }; } catch {}
+    }
+  }
+  if (cands.length) return { driver: cands[0], by: 'services', service };
   return { driver: null, by: null };
 }
+
+export const BY = { manual: 'выбран вручную', services: 'по сервису', name: 'по имени', probe: 'по ответу на пробную команду' };
 
 /** Полный отчёт об устройстве: сервисы, характеристики, их свойства и читаемые значения. */
 export async function diagnose(device, server, log = () => {}) {
@@ -121,9 +136,9 @@ export async function diagnose(device, server, log = () => {}) {
       lines.push(`  ${shortUuid(c.uuid)} [${props}]${value}`);
     }
   }
-  const det = detectDriver(device, services.map(s => s.uuid));
+  const det = await detectDriver(device, services.map(s => s.uuid), 'auto', server);
   lines.push('', det.driver
-    ? `Подходящий драйвер: ${det.driver.name} (по ${det.by === 'services' ? 'сервису ' + det.service : 'имени'})`
+    ? `Подходящий драйвер: ${det.driver.name} (${BY[det.by]}${det.service ? ', сервис ' + det.service : ''})`
     : 'Подходящего драйвера нет — нужен новый.');
   log(`Диагностика: ${services.length} сервис(ов)`);
   return lines.join('\n');

@@ -2,6 +2,8 @@
 // Протокол: https://github.com/dave9123/MXW01-catprinter/blob/main/PROTOCOL.md
 // AE01 — команды, AE02 — уведомления, AE03 — данные картинки; пакет 22 21 ID 00 LEN(2) DATA CRC8 FF.
 
+import { probeWith } from './probe.js';
+
 const SERVICES = [0xae30, 0xaf30];
 const CONTROL = 0xae01, NOTIFY = 0xae02, DATA = 0xae03;
 const WIDTH = 384, ROW_BYTES = WIDTH / 8, MIN_ROWS = 90;
@@ -160,6 +162,18 @@ export default {
   },
   /** Подходит ли найденное устройство этому драйверу (по имени). */
   matches(device) { return /^MXW/i.test(device.name || ''); },
+
+  /** Отвечает ли устройство на команду статуса MXW01 (22 21 A1). MX05–MX10 на неё молчат. */
+  async probe(server) {
+    for (const uuid of SERVICES) {
+      try {
+        const s = await server.getPrimaryService(uuid);
+        const c = { control: await s.getCharacteristic(CONTROL), notify: await s.getCharacteristic(NOTIFY) };
+        return await probeWith(c, command(0xa1, [0x00]), [0x22, 0x21]);
+      } catch {}
+    }
+    return false;
+  },
 
   async connect(device, log, server = null) {
     if (!server?.connected) server = await device.gatt.connect();

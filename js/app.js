@@ -1,5 +1,5 @@
 import { Bitmap, PRINTER_WIDTH as W, binarize, imageToCanvas, loadFonts } from './bitmap.js';
-import { drivers, driverById, requestOptions, listServices, detectDriver, shortUuid, diagnose } from './printers/index.js';
+import { drivers, driverById, requestOptions, listServices, detectDriver, shortUuid, diagnose, BY } from './printers/index.js';
 import { loadIndex, loadTemplate, defaults } from './templates.js';
 
 const $ = s => document.querySelector(s);
@@ -361,7 +361,7 @@ async function connect(dev) {
       if (!drv) {
         const services = await listServices(server);
         log(`Сервисы: ${services.map(shortUuid).join(', ') || 'нет известных'}`);
-        const det = detectDriver(dev, services, cfg.driver);
+        const det = await detectDriver(dev, services, cfg.driver, server);
         if (!det.driver) {
           server.disconnect();
           const err = new Error(`«${dev.name || 'устройство'}» — незнакомая модель. Запустите «Диагностику» в разделе «Устройства» и пришлите отчёт`);
@@ -369,7 +369,7 @@ async function connect(dev) {
           throw err;
         }
         drv = det.driver;
-        log(`Драйвер: ${drv.name} — ${det.by === 'services' ? 'по сервису ' + det.service : det.by === 'name' ? 'по имени' : 'выбран вручную'}`);
+        log(`Драйвер: ${drv.name} — ${BY[det.by]}${det.service ? ' (' + det.service + ')' : ''}`);
         if (cfg.driver === 'auto') cfg.detected = drv.id;
         if (drv !== driver) { driver = drv; }
         store.set('printer', cfg);
