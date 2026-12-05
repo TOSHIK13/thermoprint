@@ -20,7 +20,6 @@ export function command(id, payload = [0x00]) {
 
 const LATTICE_START = [0xaa, 0x55, 0x17, 0x38, 0x44, 0x5f, 0x5f, 0x5f, 0x44, 0x38, 0x2c];
 const LATTICE_END = [0xaa, 0x55, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17];
-const FLAGS = { 0x01: 'нет бумаги', 0x02: 'открыта крышка', 0x04: 'перегрев', 0x08: 'низкий заряд' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 class CatPrinter {
@@ -61,10 +60,19 @@ class CatPrinter {
     });
   }
 
+  /**
+   * Ответ A3 (MX06): [флаги, готовность, датчик бумаги].
+   * флаги бит0 — нет бумаги (и при открытой крышке); готовность 00 — готов, 02 — бумага есть, крышка открыта,
+   * 03 — нет бумаги, 80 — печатает; датчик ~55–60 — бумага прижата, >100 — нет бумаги / крышка открыта.
+   */
   async status() {
     const p = await this._ask(0xa3, [0x00]);
-    const errs = Object.entries(FLAGS).filter(([bit]) => p[0] & bit).map(([, t]) => t);
-    return { raw: p, ok: !(p[0] & 0x07), error: errs.join(', ') || undefined };
+    const f = p[0] ?? 0, r = p[1] ?? 0, errs = [];
+    if ((r & 0x03) === 0x02) errs.push('открыта крышка');
+    else if ((f & 0x01) || (r & 0x01)) errs.push('нет бумаги');
+    if (f & 0x04) errs.push('перегрев');
+    if (f & 0x08) errs.push('низкий заряд');
+    return { raw: p, ok: !errs.length, busy: !!((f | r) & 0x80), sensor: p[2], error: errs.join(', ') || undefined };
   }
 
   /** opts: energy 0..0xFFFF (нагрев), speed (меньше — медленнее и темнее), rotate180, onProgress */

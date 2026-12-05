@@ -46,7 +46,7 @@ export function encodeRows(bm) {
   return { buf, rows };
 }
 
-const ERRORS = { 1: 'нет бумаги', 9: 'нет бумаги', 4: 'перегрев', 8: 'низкий заряд' };
+const ERRORS = { 1: 'нет бумаги или открыта крышка', 9: 'нет бумаги или открыта крышка', 4: 'перегрев', 8: 'низкий заряд' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 class MXW01Printer {
@@ -72,6 +72,7 @@ class MXW01Printer {
     const id = b[2];
     const len = b[4] | (b[5] << 8);
     const payload = b.slice(6, Math.min(b.length, 6 + len));
+    payload.packet = b;                       // смещения в PROTOCOL.md считаются от начала пакета
     this.last.set(id, payload);
     const w = this.waiters.get(id);
     if (w) { this.waiters.delete(id); w(payload); }
@@ -93,13 +94,16 @@ class MXW01Printer {
   /** Состояние: { ok, state, battery, temperature, error } */
   async status() {
     const p = await this._cmd(0xa1, [0x00], 5000);
-    const s = { raw: p, ok: false };
-    if (p.length >= 13) {
-      s.ok = p[12] === 0;
-      s.state = p[6];
-      s.battery = p[9];
-      s.temperature = p[10];
-      if (!s.ok) s.error = ERRORS[p[13]] || `ошибка 0x${(p[13] ?? 0).toString(16)}`;
+    const b = p.packet || new Uint8Array();
+    // Пакет MXW-W5: 22 21 a1 03 0a 00 | 00 00 00 56 17 00 00 00 fe 00 — заряд [9], температура [10], ok [12], ошибка [13]
+    const s = { raw: b, ok: false };
+    if (b.length >= 14) {
+      s.ok = b[12] === 0;
+      s.state = b[6];                         // 0 — ждёт, 1 — принимает данные, 2 — печатает
+      s.busy = b[6] !== 0;
+      s.battery = b[9];
+      s.temperature = b[10];
+      if (!s.ok) s.error = ERRORS[b[13]] || `ошибка 0x${b[13].toString(16)}`;
     }
     return s;
   }

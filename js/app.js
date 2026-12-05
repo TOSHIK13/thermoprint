@@ -339,10 +339,42 @@ function initDriverUI() {
 }
 initDriverUI();
 
-function setState(text, cls) {
+function setState(text, cls, title = '') {
   const el = $('#printerState');
   el.textContent = text;
+  el.title = title;
   el.className = 'chip ' + cls;
+}
+
+// ---------------------------------------------------------------- состояние принтера
+// Заряд, температура и бумага — если драйвер умеет их сообщать (status()). Опрос раз в 5 с, кроме времени печати.
+let statusTimer = null, lastPrinterError = '';
+function idleState() {
+  if (!printer?.connected) { setState('не подключён', 'off'); return; }
+  setState(printer.name, 'on');
+  refreshStatus();
+}
+async function refreshStatus() {
+  if (!printer?.connected || !printer.status || busy) return;
+  let st;
+  try { st = await printer.status(); } catch { return; }
+  if (busy || !printer?.connected) return;
+  const parts = [printer.name];
+  if (st.battery != null) parts.push(`${st.battery}%`);
+  if (st.temperature != null) parts.push(`${st.temperature}°C`);
+  if (st.error) parts.push(st.error);
+  const title = [st.battery != null && `заряд ${st.battery}% (примерно)`, st.temperature != null && `температура ${st.temperature} °C`,
+    st.error || 'готов'].filter(Boolean).join(', ');
+  setState(parts.join(' · '), st.error ? 'busy' : 'on', title);
+  const err = st.error || '';
+  if (err !== lastPrinterError) {
+    if (err) log('Принтер сообщает: ' + err, '⚠'); else if (lastPrinterError) log('Принтер готов');
+    lastPrinterError = err;
+  }
+}
+function watchStatus(on) {
+  clearInterval(statusTimer); statusTimer = null; lastPrinterError = '';
+  if (on && printer?.status) { statusTimer = setInterval(refreshStatus, 5000); refreshStatus(); }
 }
 
 function updateButtons() {
@@ -388,11 +420,7 @@ async function connect(dev) {
   device = dev;
   setState(printer.name, 'on');
   log(`Подключено: ${printer.name} (${drv.name})`);
-  if (printer.status) try {
-    const st = await printer.status();
-    setState(`${printer.name}${st.battery != null ? ' · ' + st.battery + '%' : ''}`, 'on');
-    if (st.error) log('Принтер сообщает: ' + st.error, '⚠');
-  } catch (e) { log('Статус не получен: ' + e.message, '⚠'); }
+  watchStatus(true);
   updateButtons();
 }
 
@@ -430,6 +458,7 @@ async function onConnectClick() {
     log('Открываю список устройств…');
     const dev = await navigator.bluetooth.requestDevice(requestOptions({ all: cfg.scanAll }));
     dev.addEventListener('gattserverdisconnected', () => {
+      watchStatus(false);
       setState('не подключён', 'off');
       log('Принтер отключился');
       updateButtons();
@@ -445,7 +474,7 @@ async function onConnectClick() {
         ? `${OTHER_BROWSER} не умеет подключаться к Bluetooth-устройствам. Откройте эту страницу в Google Chrome (меню ⋮ → «Открыть в…» или скопируйте адрес).`
         : `Не удалось подключиться: ${e.message.replace(/\.$/, '')}. ${hint}`);
     }
-    setState(printer?.connected ? printer.name : 'не подключён', printer?.connected ? 'on' : 'off');
+    idleState();
   }
 }
 $('#connectBtn').addEventListener('click', onConnectClick);
@@ -511,12 +540,11 @@ async function doPrint() {
     log(`Печать ${job.w}×${job.h}, копий ${copies}`);
     await printer.print(job, { ...s, onProgress: v => { prog.value = v; } });
     log('Готово ✓');
-    setState(printer.name, 'on');
   } catch (e) {
     log('Печать: ' + e.message, '⚠');
-    setState(printer?.connected ? printer.name : 'не подключён', printer?.connected ? 'on' : 'off');
   } finally {
     busy = false;
+    idleState();
     setTimeout(() => { prog.hidden = true; }, 1500);
     updateButtons();
   }
