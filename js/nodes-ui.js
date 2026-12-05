@@ -1,7 +1,8 @@
 // Раздел «Ноды Blender» во вкладке «Шаблоны» и очередь печати.
-// Меню как Shift+A в редакторе шейдеров: раздел -> нода -> какие панели развернуть, какие списки показать.
+// Редактор (шейдеры / геометрия / композитинг / текстуры) -> меню как Shift+A -> нода ->
+// какие панели развернуть, какие списки показать.
 import { Bitmap } from './bitmap.js';
-import { loadNodes, renderBlocks, layoutLabels, nodeLists, panelOpen } from './nodes.js';
+import { loadNodes, renderBlocks, layoutLabels, nodeLists, panelOpen, allPanels } from './nodes.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,6 +10,7 @@ const GAP = 24;                                  // белая лента меж
 
 export function initNodesUI({ store, show, log, print, base, ensureFonts, isActive }) {
   let data = null, node = null, menuKey = store.get('nodeMenu', 'input');
+  let editor = store.get('nodeEditor', 'shader');
   const states = store.get('nodeStates', {});    // tag -> {open, lists, zone}
   let editing = null;                            // индекс записи очереди, которую правим
   const queue = store.get('queue', []).filter(e => e.type === 'node');   // картинки не сохраняются между сессиями
@@ -28,31 +30,60 @@ export function initNodesUI({ store, show, log, print, base, ensureFonts, isActi
   const saveStates = () => store.set('nodeStates', states);
   const saveQueue = () => store.set('queue', queue.filter(e => e.type === 'node').map(({ type, tag, state, name }) => ({ type, tag, state, name })));
 
-  // ------------------------------------------------------------ меню и список нод
+  // ------------------------------------------------------------ редакторы, меню и список нод
+  const editorOf = m => m.editor || 'shader';
+  const editorMenus = () => data.menus.filter(m => editorOf(m) === editor);
+  const subMenus = key => data.menus.filter(s => s.parent === key);
+  const nodesIn = m => [m, ...subMenus(m.key).flatMap(s => [s, ...subMenus(s.key)])]
+    .reduce((n, x) => n + x.items.filter(i => !i.sep).length, 0);
+
+  function editorBar() {
+    const bar = Object.assign(document.createElement('div'), { className: 'node-editors' });
+    const eds = data.editors || [{ key: 'shader', title: 'Шейдеры' }];
+    if (!eds.some(e => e.key === editor)) editor = eds[0].key;
+    for (const e of eds) {
+      const b = btn(e.title, 'btn small' + (e.key === editor ? ' primary' : ' ghost'), () => {
+        if (editor === e.key) return;
+        editor = e.key; store.set('nodeEditor', editor);
+        menuKey = editorMenus()[0]?.key; store.set('nodeMenu', menuKey);
+        $('#tplSearch').value = '';
+        drawMenus(); drawList();
+      });
+      b.title = e.hint || '';
+      bar.append(b);
+    }
+    return bar;
+  }
+
   function drawMenus() {
     ui.menus.innerHTML = '';
-    const order = data.menus.filter(m => !m.parent)
-      .flatMap(m => [m, ...data.menus.filter(s => s.parent === m.key)]);
-    for (const m of order) {
+    ui.menus.append(editorBar());
+    const mine = editorMenus();
+    if (!mine.some(m => m.key === menuKey)) menuKey = mine[0]?.key;
+    const walk = (m, depth) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'node-menu' + (m.parent ? ' sub' : '') + (m.key === menuKey ? ' active' : '');
-      const n = m.items.filter(x => !x.sep).length;
-      b.innerHTML = `${m.parent ? '› ' : ''}${esc(m.title)} <small>${n}</small>`;
+      b.className = 'node-menu' + (depth ? ' sub' : '') + (m.key === menuKey ? ' active' : '');
+      if (depth > 1) b.style.paddingLeft = `${depth * 0.9}em`;
+      b.innerHTML = `${depth ? '› ' : ''}${esc(m.title)} <small>${nodesIn(m)}</small>`;
       b.addEventListener('click', () => { menuKey = m.key; store.set('nodeMenu', m.key); $('#tplSearch').value = ''; drawMenus(); drawList(); });
       ui.menus.append(b);
-    }
+      for (const s of mine.filter(x => x.parent === m.key)) walk(s, depth + 1);
+    };
+    for (const m of mine.filter(m => !m.parent)) walk(m, 0);
   }
 
   function drawList() {
     const q = $('#tplSearch').value.trim().toLowerCase();
     ui.list.innerHTML = '';
-    const menus = q ? data.menus : data.menus.filter(m => m.key === menuKey);
+    const cur = data.menus.find(m => m.key === menuKey);
+    const below = m => [m, ...subMenus(m.key).flatMap(below)];
+    const menus = q ? editorMenus() : cur ? below(cur) : [];
     for (const m of menus) {
       let items = m.items;
       if (q) items = items.filter(x => !x.sep && (x.title + ' ' + x.head + ' ' + x.idname).toLowerCase().includes(q));
       if (!items.length) continue;
-      if (q) ui.list.append(Object.assign(document.createElement('li'), { className: 'group', textContent: m.title }));
+      if (q || m !== cur) ui.list.append(Object.assign(document.createElement('li'), { className: 'group', textContent: m.title }));
       for (const it of items) {
         const li = document.createElement('li');
         if (it.sep) { li.className = 'sep'; ui.list.append(li); continue; }
@@ -101,12 +132,14 @@ export function initNodesUI({ store, show, log, print, base, ensureFonts, isActi
       + (node.note ? `<div class="hint">${esc(node.note)}</div>` : '');
     c.append(h);
 
-    const panels = node.items.filter(x => x.kind === 'panel');
+    const panels = allPanels(node);
     if (panels.length) {
       const box = group('Панели — раскрыть прямо в ноде');
-      for (const p of panels) {
-        box.append(check(p.label, panelOpen(p, st), v => { st.open[p.label] = v; changed(); },
-          p.children?.length ? `(${p.children.length})` : '(пусто)'));
+      for (const { panel: p, depth } of panels) {
+        const l = check((depth ? '› ' : '') + p.label, panelOpen(p, st), v => { st.open[p.label] = v; changed(); },
+          p.children?.length ? `(${p.children.length})` : '(пусто)');
+        if (depth) l.style.marginLeft = `${depth * 1.2}em`;
+        box.append(l);
       }
       c.append(box);
     }
@@ -201,7 +234,7 @@ export function initNodesUI({ store, show, log, print, base, ensureFonts, isActi
     if (e.type === 'bitmap') return `картинка ${e.bm.w}×${e.bm.h}`;
     const n = data?.byTag[e.tag];
     if (!n) return '';
-    const open = n.items.filter(x => x.kind === 'panel' && panelOpen(x, e.state)).map(x => x.label);
+    const open = allPanels(n).map(x => x.panel).filter(x => panelOpen(x, e.state)).map(x => x.label);
     const lists = nodeLists(n, e.state).filter(l => e.state.lists?.[l.key] !== false).length;
     return [open.length ? '▾ ' + open.join(', ') : '', lists ? `списков: ${lists}` : '', n.zone && e.state.zone !== false ? '+ конец зоны' : '']
       .filter(Boolean).join(' · ');
@@ -221,7 +254,7 @@ export function initNodesUI({ store, show, log, print, base, ensureFonts, isActi
         editing = i;
         if (!isActive()) $('.tab[data-tab="templates"]').click();
         selectNodes();
-        menuKey = n.menu.key; drawMenus();
+        editor = editorOf(n.menu); menuKey = n.menu.key; drawMenus();
         openNode(n, e.state);
       });
       name.innerHTML = `<span class="q-num">${i + 1}</span> ${esc(e.name)}<small>${esc(describe(e))}</small>`;

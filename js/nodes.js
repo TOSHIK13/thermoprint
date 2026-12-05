@@ -163,7 +163,10 @@ function drawItems(n, items, marks) {
     const h = itemH(it), c = y + Math.floor(h / 2), sock = it.socket;
     const pc = n.pc;
     if (k === 'out') n.outSocket(c, lab);
-    else if (k === 'in') n.inSocket(c, lab);
+    else if (k === 'in') {
+      if (it.multi) { n.rect(-9, c - 24, 9, c + 24, 9, 0); if (lab) n.text(40, c, lab); }   // вход-«капсула»
+      else n.inSocket(c, lab);
+    }
     else if (k === 'io') {
       if (sock) n.rect(-9, c - 24, 9, c + 24, 9, 0); else n.inSocket(c, lab);
       n.outSocket(c, '');
@@ -185,6 +188,7 @@ function drawItems(n, items, marks) {
       n.icon(n.LX + 14, c, ICON.obj);
       n.text(n.LX + 56, c, lab, 'lm', null, n.rx - 50);
       n.icon(n.rx - 44, c, ICON.pipette);
+      if (sock) n.sockets.push([0, c]);
     } else if (k === 'textdb') {
       n.field(c, '');
       n.icon(n.LX + 14, c, ICON.text);
@@ -435,11 +439,24 @@ export const panelOpen = (it, state) => state?.open?.[it.label] ?? !!it.open;
 /** Видимые элементы: развёрнутые панели раскрываются прямо в ноде. */
 export function visibleItems(node, state) {
   const out = [];
-  for (const it of node.items) {
-    const shown = it.kind === 'panel' && panelOpen(it, state);
-    out.push(it.kind === 'panel' ? { ...it, _shown: shown, _src: it } : it);
-    if (shown) out.push(...(it.children || []));
-  }
+  const walk = items => {
+    for (const it of items) {
+      const shown = it.kind === 'panel' && panelOpen(it, state);
+      out.push(it.kind === 'panel' ? { ...it, _shown: shown, _src: it } : it);
+      if (shown) walk(it.children || []);                  // вложенные панели (ноды геометрии)
+    }
+  };
+  walk(node.items);
+  return out;
+}
+
+/** Все панели ноды, включая вложенные: [{panel, depth}]. */
+export function allPanels(node) {
+  const out = [];
+  const walk = (items, depth) => {
+    for (const it of items) if (it.kind === 'panel') { out.push({ panel: it, depth }); walk(it.children || [], depth + 1); }
+  };
+  walk(node.items, 0);
   return out;
 }
 

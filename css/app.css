@@ -98,6 +98,7 @@ footer { max-width: 880px; margin: 8px auto 32px; padding: 0 12px; }
 .node-menu:hover { background: var(--bg); }
 .node-menu.active { background: var(--accent); color: var(--accent-ink); }
 .node-menu.active small { color: inherit; opacity: .8; }
+.node-editors { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); grid-column: 1 / -1; }
 .node-list { list-style: none; margin: 0; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   display: grid; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); max-height: 380px; overflow: auto; }
 .node-list li button { width: 100%; text-align: left; appearance: none; border: 1px solid transparent; background: none; color: var(--ink);
