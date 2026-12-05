@@ -2,4 +2,5 @@
 Распространяются по свободной лицензии Bitstream Vera / Arev Fonts (public domain для изменений DejaVu).
 Полный текст: https://dejavu-fonts.github.io/License.html
 
-Глифы нод Blender (data/node-font.json) сняты с DejaVu Sans Condensed Bold (node_printer/export_font.py) и распространяются на тех же условиях.
+Глифы нод Blender (data/node-font.json) — растровые снимки Arial Bold 11–13 px (node_printer/export_font.py).
+Arial — шрифт Monotype, под эту лицензию не подпадает; сам файл шрифта в репозитории не лежит.

@@ -54,7 +54,7 @@ export default {
 и напечатать одной лентой. «Несколько нод на этикетке» ставит узкие ноды и списки рядом.
 
 Рисует `js/nodes.js` (порт `node_printer/node384.py` + `all_nodes.py`). Текст нод — не шрифтом браузера
-(он сглаживает), а глифами Pillow (DejaVu Sans Condensed Bold) из `data/node-font.json` (`js/pilfont.js`): точка в точку как в node384.py.
+(он сглаживает), а глифами Pillow (Arial Bold) из `data/node-font.json` (`js/pilfont.js`): точка в точку как в node384.py.
 Данные — `data/blender-nodes.json`; после правок в node_printer пересобрать оба файла
 (шрифт — после данных: в него попадают только символы из подписей):
 
