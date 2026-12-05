@@ -1,6 +1,7 @@
 import { Bitmap, PRINTER_WIDTH as W, binarize, imageToCanvas, loadFonts } from './bitmap.js';
 import { drivers, driverById, requestOptions, listServices, detectDriver, shortUuid, diagnose, BY } from './printers/index.js';
 import { loadIndex, loadTemplate, defaults } from './templates.js';
+import { initNodesUI } from './nodes-ui.js';
 
 const $ = s => document.querySelector(s);
 const store = {
@@ -219,7 +220,7 @@ function switchTab(t) {
   $('#tab-image').hidden = t !== 'image';
   $('#tab-templates').hidden = t !== 'templates';
   if (t === 'image') { if (source) processImage(); else show(null); }
-  if (t === 'templates') initTemplates().then(renderTemplate);
+  if (t === 'templates') initTemplates().then(() => nodesMode() ? nodesUI.open(selectNodes) : renderTemplate());
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
@@ -237,11 +238,28 @@ async function initTemplates() {
   const sel = $('#sectionSelect');
   sel.innerHTML = '';
   for (const s of index.sections) sel.append(new Option(`${s.title} (${s.count})`, s.id));
+  const nn = await nodesUI.count();
+  if (nn) sel.append(new Option(`Ноды Blender (${nn})`, NODES));
   sel.value = store.get('section', index.sections[0]?.id);
   if (!sel.value && index.sections[0]) sel.value = index.sections[0].id;
-  sel.addEventListener('change', () => { store.set('section', sel.value); listTemplates(); });
-  $('#tplSearch').addEventListener('input', listTemplates);
-  listTemplates();
+  sel.addEventListener('change', () => { store.set('section', sel.value); sectionChanged(); });
+  $('#tplSearch').addEventListener('input', () => nodesMode() ? nodesUI.search() : listTemplates());
+  sectionChanged(false);
+}
+
+const NODES = '__nodes';
+const nodesMode = () => $('#sectionSelect').value === NODES;
+function selectNodes() {
+  if (!nodesMode()) { $('#sectionSelect').value = NODES; store.set('section', NODES); sectionChanged(false); }
+}
+function sectionChanged(rerender = true) {
+  const on = nodesMode();
+  $('#nodesUI').hidden = !on;
+  $('#tplList').hidden = on;
+  $('#tplForm').hidden = on || !tpl?.params.length;
+  $('#tplSearch').placeholder = on ? 'Поиск ноды' : 'Поиск шаблона';
+  if (on) { if (rerender) nodesUI.open(selectNodes); }
+  else { listTemplates(); if (rerender) renderTemplate(); }
 }
 
 function listTemplates() {
@@ -277,7 +295,7 @@ async function openTemplate(entry) {
     tplValues = defaults(tpl.params);
     currentName = entry.path.split('/').pop().replace(/\.\w+$/, '');
     const form = $('#tplForm');
-    form.hidden = !tpl.params.length;
+    form.hidden = !tpl.params.length || nodesMode();
     buildForm(form, tpl.params, tplValues, debounce(renderTemplate, 120));
     listTemplates();
     renderTemplate();
@@ -289,6 +307,7 @@ async function openTemplate(entry) {
 let renderSeq = 0;
 async function renderTemplate() {
   if (tab !== 'templates') return;
+  if (nodesMode()) return nodesUI.render();
   if (!tpl) { show(null); return; }
   const seq = ++renderSeq;
   try {
@@ -380,6 +399,7 @@ function watchStatus(on) {
 function updateButtons() {
   $('#printBtn').disabled = !current || busy || !navigator.bluetooth;
   $('#saveBtn').disabled = !current;
+  $('#queueAddBtn').disabled = !current;
   $('#connectBtn').textContent = printer?.connected ? 'Отключить' : 'Подключить';
 }
 
@@ -550,6 +570,15 @@ async function doPrint() {
   }
 }
 $('#printBtn').addEventListener('click', doPrint);
+
+// ---------------------------------------------------------------- ноды Blender и очередь печати
+const nodesUI = initNodesUI({
+  store, show, log, print: doPrint,
+  base: new URL('../', import.meta.url).href,
+  ensureFonts: () => loadFonts(new URL('../', import.meta.url).href),
+  isActive: () => tab === 'templates' && nodesMode(),
+});
+$('#queueAddBtn').addEventListener('click', () => nodesUI.addCurrent(tab === 'templates' && nodesMode(), current, currentName));
 
 $('#saveBtn').addEventListener('click', () => {
   if (!current) return;

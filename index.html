@@ -81,6 +81,11 @@
       </div>
       <ul id="tplList" class="tpl-list"></ul>
       <form id="tplForm" class="controls" hidden></form>
+      <div id="nodesUI" class="nodes" hidden>
+        <nav id="nodeMenus" class="node-menus" aria-label="Разделы меню «Добавить»"></nav>
+        <ul id="nodeList" class="node-list"></ul>
+        <div id="nodeCfg" class="controls node-cfg" hidden></div>
+      </div>
     </section>
 
     <section class="preview-wrap">
@@ -94,8 +99,23 @@
     <section class="printbar">
       <label class="copies">Копий <input id="copies" type="number" min="1" max="20" value="1"></label>
       <button id="printBtn" class="btn primary big" disabled>Печатать</button>
+      <button id="queueAddBtn" class="btn" disabled title="Добавить то, что в предпросмотре, в очередь печати">＋ В очередь</button>
       <button id="saveBtn" class="btn ghost" disabled>PNG</button>
       <progress id="progress" max="1" value="0" hidden></progress>
+    </section>
+
+    <section id="queue" class="queue">
+      <div class="preview-head">
+        <b>Очередь печати <span id="queueCount" class="muted"></span></b>
+        <label class="check" title="Узкие ноды и списки ставятся рядом на одну этикетку, если влезают"><input id="queuePack" type="checkbox"> Несколько нод на этикетке</label>
+      </div>
+      <p id="queueEmpty" class="muted">Пусто. Выберите ноду или шаблон и нажмите «＋ В очередь».</p>
+      <ol id="queueList" class="queue-list"></ol>
+      <div class="row wrap">
+        <button id="queueShow" class="btn small" type="button">Показать всю</button>
+        <button id="queuePrint" class="btn small primary" type="button">Печатать очередь</button>
+        <button id="queueClear" class="btn small ghost" type="button">Очистить</button>
+      </div>
     </section>
 
     <details class="settings">

@@ -1,3 +1,5 @@
 Шрифты DejaVu (DejaVuSans.ttf, DejaVuSansCondensed-Bold.ttf) — https://dejavu-fonts.github.io/
 Распространяются по свободной лицензии Bitstream Vera / Arev Fonts (public domain для изменений DejaVu).
 Полный текст: https://dejavu-fonts.github.io/License.html
+
+Глифы нод Blender (data/node-font.json) сняты с DejaVu Sans Condensed Bold (node_printer/export_font.py) и распространяются на тех же условиях.

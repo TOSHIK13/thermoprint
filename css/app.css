@@ -58,8 +58,8 @@ output { font-variant-numeric: tabular-nums; color: var(--muted); }
 
 .preview-wrap { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
 .preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.paper { overflow: auto; max-height: 70vh; display: flex; justify-content: center; background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--line) 50%, transparent) 6px 7px); padding: 10px 0; }
-#preview { image-rendering: pixelated; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); width: 384px; max-width: 100%; }
+.paper { overflow: auto; max-height: 70vh; display: flex; align-items: flex-start; background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--line) 50%, transparent) 6px 7px); padding: 10px 0; }
+#preview { image-rendering: pixelated; background: #fff; height: auto; align-self: flex-start; flex-shrink: 0; margin: 0 auto; box-shadow: 0 1px 6px rgba(0,0,0,.18); width: 384px; max-width: 100%; }
 #preview.zoom { width: 768px; max-width: none; }
 @media (max-width: 800px) { #preview.zoom { width: 100%; } #preview { width: 384px; max-width: 100%; } }
 
@@ -87,3 +87,38 @@ footer { max-width: 880px; margin: 8px auto 32px; padding: 0 12px; }
 .settings p { margin: 6px 0; }
 .report { font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 320px; overflow: auto; user-select: text; }
+
+/* ноды Blender: меню как Shift+A */
+.nodes { display: grid; gap: 10px; grid-template-columns: 170px 1fr; align-items: start; }
+.node-menus { display: grid; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; }
+.node-menu { appearance: none; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  display: flex; justify-content: space-between; gap: 6px; }
+.node-menu small { color: var(--muted); }
+.node-menu.sub { padding-left: 20px; font-size: 14px; }
+.node-menu:hover { background: var(--bg); }
+.node-menu.active { background: var(--accent); color: var(--accent-ink); }
+.node-menu.active small { color: inherit; opacity: .8; }
+.node-list { list-style: none; margin: 0; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  display: grid; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); max-height: 380px; overflow: auto; }
+.node-list li button { width: 100%; text-align: left; appearance: none; border: 1px solid transparent; background: none; color: var(--ink);
+  border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 14px; cursor: pointer; }
+.node-list li button:hover { background: var(--bg); }
+.node-list li button.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.node-list .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 3px 0; }
+.node-list .group { grid-column: 1 / -1; font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.node-cfg { grid-column: 1 / -1; }
+.node-group { display: grid; gap: 4px; align-content: start; }
+.node-group-title { font-size: 13px; color: var(--muted); font-weight: 600; }
+.node-group label.check { font-size: 14px; }
+.node-title .hint { margin-top: 2px; }
+@media (max-width: 600px) { .nodes { grid-template-columns: 1fr; } .node-menus { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
+
+/* очередь печати */
+.queue { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; display: grid; gap: 8px; }
+.queue p { margin: 0; }
+.queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.queue-list li { display: flex; gap: 4px; align-items: center; }
+.queue-list .q-name { flex: 1; text-align: left; appearance: none; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 14px; cursor: pointer; }
+.queue-list .q-name small { display: block; color: var(--muted); font-size: 12px; }
+.q-num { display: inline-block; min-width: 1.4em; color: var(--muted); font-variant-numeric: tabular-nums; }
